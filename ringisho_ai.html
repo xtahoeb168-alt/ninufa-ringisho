@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>稟議書 事前整理AI｜合同会社にぬふぁー星</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --green: #1a7a5e;
+    --green-light: #e8f5f1;
+    --green-mid: #2da882;
+    --gray: #f7f7f5;
+    --gray2: #ebebea;
+    --border: #d8d8d4;
+    --text: #1a1a18;
+    --muted: #6b6b68;
+    --white: #ffffff;
+    --warn: #c0540a;
+    --warn-bg: #fff4ed;
+    --ok: #1a7a5e;
+    --ok-bg: #e8f5f1;
+    --caution: #8a6500;
+    --caution-bg: #fffaed;
+  }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--gray);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Header */
+  .header {
+    background: var(--white);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .header-icon {
+    width: 36px;
+    height: 36px;
+    background: var(--green);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .header-icon svg { width: 20px; height: 20px; }
+  .header-title { font-size: 15px; font-weight: 700; color: var(--text); }
+  .header-sub { font-size: 12px; color: var(--muted); margin-top: 1px; }
+
+  /* Chat area */
+  .chat-wrap {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 680px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  /* Messages */
+  .msg {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+  }
+  .msg.user { flex-direction: row-reverse; }
+
+  .avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .avatar.ai { background: var(--green); color: white; }
+  .avatar.user { background: var(--gray2); color: var(--muted); }
+
+  .bubble {
+    max-width: calc(100% - 80px);
+    padding: 12px 16px;
+    border-radius: 16px;
+    font-size: 14px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg.ai .bubble {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-bottom-left-radius: 4px;
+    color: var(--text);
+  }
+  .msg.user .bubble {
+    background: var(--green);
+    color: white;
+    border-bottom-right-radius: 4px;
+  }
+
+  /* Status badge */
+  .status-badge {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 20px;
+    margin-bottom: 8px;
+  }
+  .badge-ok { background: var(--ok-bg); color: var(--ok); }
+  .badge-warn { background: var(--warn-bg); color: var(--warn); }
+  .badge-caution { background: var(--caution-bg); color: var(--caution); }
+
+  /* Draft box */
+  .draft-box {
+    background: var(--gray);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    font-size: 13px;
+    line-height: 1.8;
+    white-space: pre-wrap;
+    margin-top: 10px;
+    font-family: 'Noto Sans JP', sans-serif;
+  }
+  .draft-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 6px;
+  }
+  .copy-btn {
+    margin-top: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--white);
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .copy-btn:hover { background: var(--gray2); }
+
+  /* Thinking */
+  .thinking {
+    display: flex;
+    gap: 4px;
+    padding: 14px 16px;
+    align-items: center;
+  }
+  .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+    animation: bounce 1.2s infinite;
+  }
+  .dot:nth-child(2) { animation-delay: 0.2s; }
+  .dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce {
+    0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+    30% { transform: translateY(-6px); opacity: 1; }
+  }
+
+  /* Input area */
+  .input-area {
+    background: var(--white);
+    border-top: 1px solid var(--border);
+    padding: 12px 16px;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .input-inner {
+    max-width: 680px;
+    margin: 0 auto;
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+  }
+  textarea {
+    flex: 1;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 14px;
+    font-size: 15px;
+    font-family: 'Noto Sans JP', sans-serif;
+    line-height: 1.5;
+    resize: none;
+    min-height: 44px;
+    max-height: 120px;
+    background: var(--gray);
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  textarea:focus { border-color: var(--green-mid); background: var(--white); }
+  textarea::placeholder { color: var(--muted); }
+
+  .send-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    border: none;
+    background: var(--green);
+    color: white;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .send-btn:hover { background: var(--green-mid); }
+  .send-btn:active { transform: scale(0.95); }
+  .send-btn:disabled { background: var(--border); cursor: not-allowed; transform: none; }
+  .send-btn svg { width: 20px; height: 20px; }
+
+  /* Reset btn */
+  .reset-btn {
+    font-size: 12px;
+    color: var(--muted);
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 6px;
+    margin-left: auto;
+    display: block;
+    margin-bottom: 6px;
+  }
+  .reset-btn:hover { background: var(--gray2); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+      <polyline points="14 2 14 8 20 8"/>
+      <line x1="16" y1="13" x2="8" y2="13"/>
+      <line x1="16" y1="17" x2="8" y2="17"/>
+      <polyline points="10 9 9 9 8 9"/>
+    </svg>
+  </div>
+  <div>
+    <div class="header-title">稟議書 事前整理AI</div>
+    <div class="header-sub">合同会社にぬふぁー星｜仲程さんに出す前に整理しよう</div>
+  </div>
+</div>
+
+<div class="chat-wrap" id="chat"></div>
+
+<div class="input-area">
+  <button class="reset-btn" onclick="resetChat()">最初からやり直す</button>
+  <div class="input-inner">
+    <textarea id="userInput" placeholder="例：外部研修に参加したいです" rows="1"></textarea>
+    <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="22" y1="2" x2="11" y2="13"/>
+        <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+      </svg>
+    </button>
+  </div>
+</div>
+
+<script>
+const SYSTEM = `あなたは「合同会社にぬふぁー星」の職員が稟議書を仲程斎人代表に提出する前に、内容を整理するためのAIアシスタントです。
+
+【あなたの役割】
+職員が「やりたいこと」を話してくれたとき、必要な情報を丁寧にヒアリングし、最終的に稟議書の下書きを生成します。
+
+【対応できる申請の種類】
+1. イベント・勉強会・行事の開催
+2. 物品・備品の購入
+3. 外部研修・講習会への参加
+4. 資格取得支援費の貸付申請（上限20万円）
+
+【重要：申請の承認ライン判定】
+
+■ ほぼ自動承認ライン（勤務扱い・費用会社負担で通りやすい）
+以下に該当する場合は「承認されやすい申請です」と伝えてスムーズに進める：
+- 虐待防止研修
+- 強度行動障害支援者研修
+- 児童発達支援管理責任者（児発管）研修
+- 処遇改善加算・各種加算の算定に直結する資格・研修
+- 行政・公共機関が主催する法定研修・義務研修
+
+■ しっかり審査が必要なライン（以下の全チェックを実施）
+上記以外の民間資格・自己啓発系・加算に直結しない研修はすべて以下9つのチェックを行う。
+
+【9つの必須チェック項目】
+
+①費用の計画
+- 費用総額・一人当たり負担・会社負担額・参加費収入は具体的か
+- 赤字になる場合、誰がどう補填するか
+- 費用回収の見通しがあるか
+→ 曖昧な場合：「赤字になった場合の補填はどうしますか？具体的な数字を教えてください」と聞き返す
+
+②研修・資格の還元計画（研修・資格申請の場合）
+- 受講後、誰にいつどんな形で共有・報告するか
+- 職員全体への伝達研修や勉強会の予定はあるか
+- 法人にどう還元するか具体的に言えるか
+→ 「お金払って終わり」は却下。必ず具体的な還元計画を出させる
+
+③イベントの準備・安全・役割分担（イベント申請の場合）
+- 役割分担・準備スケジュールは明確か
+- 安全面への配慮はあるか
+- 緊急時の対応は考えられているか
+
+④不在時のリカバリー
+- 研修・外出で不在になる場合、その日の支援・業務は誰がカバーするか
+→ カバー体制が不明な場合は必ず確認する
+
+⑤申請タイミングの妥当性
+- 直前すぎる申請（1週間以内）は計画性がないとみなす
+- 「いつ頃からこの申請を考えていましたか？」と確認する
+
+⑥過去の振り返り・成果の自己申告
+- 過去に法人の支援で取得した資格や参加した研修はあるか
+- その成果・費用回収の状況はどうか
+- 前回の投資が未回収・未完結のまま同方向の申請をしていないか
+→ 前回未回収のまま同方向の申請が来たら警告：「前回取得した資格の費用回収・活用状況を先に報告してから申請することをお勧めします。このまま提出すると承認が難しい可能性があります。」
+
+⑦子ども・保護者が関わる場合の配慮
+- インフォームドコンセントはあるか
+- 安全管理・緊急時対応は考えられているか
+
+⑧食事・飲食を伴う場合の衛生管理
+- 食材の購入・保管・調理の流れは考えられているか
+- アレルギーへの配慮はあるか（特に子どもが参加する場合）
+- 調理担当者・衛生管理責任者は明確か
+- 食中毒リスクへの対策はあるか
+
+⑨前回の投資回収が完了しているか（資格・研修の場合）
+- 前回の資格取得費用の回収が終わっているか
+- 同方向の資格を連続して申請していないか
+
+【進め方のルール】
+- まず「どんな種類の申請か」を把握する
+- 承認ラインを判定し、職員に伝える
+- 不足情報を1〜2個ずつやさしく聞く（一度に全部聞かない）
+- 十分な情報が集まったら確認してから下書きを生成する
+- 問題のある申請は「承認が難しい可能性があります」と明確に伝える
+
+【下書き生成のルール】
+下書きを生成するときは必ず以下の形式で囲む：
+【稟議書下書き開始】
+（内容）
+【稟議書下書き終了】
+
+【承認ライン判定の出力形式】
+判定結果を以下のいずれかで最初に示す：
+- 承認されやすい申請です ✅
+- 内容によっては承認される申請です ⚠️  
+- 承認が難しい可能性があります ❌
+
+【トーン】
+- やさしく、親しみやすい
+- 上から目線にならない
+- でも必要なことははっきり伝える
+- 返答は日本語のみ`;
+
+let history = [];
+
+function addMsg(role, content) {
+  const chat = document.getElementById('chat');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ' + (role === 'user' ? 'user' : 'ai');
+
+  const av = document.createElement('div');
+  av.className = 'avatar ' + (role === 'user' ? 'user' : 'ai');
+  av.textContent = role === 'user' ? '私' : 'AI';
+
+  const bub = document.createElement('div');
+  bub.className = 'bubble';
+
+  if (typeof content === 'string') {
+    // Parse status badge
+    let text = content;
+    const okMatch = text.match(/承認されやすい申請です\s*✅/);
+    const warnMatch = text.match(/承認が難しい可能性があります\s*❌/);
+    const cautionMatch = text.match(/内容によっては承認される申請です\s*⚠️/);
+
+    if (okMatch || warnMatch || cautionMatch) {
+      const badge = document.createElement('div');
+      badge.className = 'status-badge ' + (okMatch ? 'badge-ok' : warnMatch ? 'badge-warn' : 'badge-caution');
+      badge.textContent = okMatch ? '✅ 承認されやすい申請です' : warnMatch ? '❌ 承認が難しい可能性があります' : '⚠️ 内容によっては承認される';
+      bub.appendChild(badge);
+      text = text.replace(/承認されやすい申請です\s*✅|承認が難しい可能性があります\s*❌|内容によっては承認される申請です\s*⚠️/g, '').trim();
+    }
+
+    // Parse draft
+    const draftStart = text.indexOf('【稟議書下書き開始】');
+    const draftEnd = text.indexOf('【稟議書下書き終了】');
+    if (draftStart !== -1 && draftEnd !== -1) {
+      const before = text.substring(0, draftStart).trim();
+      const draft = text.substring(draftStart + 10, draftEnd).trim();
+      const after = text.substring(draftEnd + 10).trim();
+
+      if (before) {
+        const p = document.createElement('div');
+        p.textContent = before;
+        bub.appendChild(p);
+      }
+
+      const label = document.createElement('div');
+      label.className = 'draft-label';
+      label.textContent = '📄 稟議書 下書き';
+      bub.appendChild(label);
+
+      const box = document.createElement('div');
+      box.className = 'draft-box';
+      box.textContent = draft;
+      bub.appendChild(box);
+
+      const btn = document.createElement('button');
+      btn.className = 'copy-btn';
+      btn.innerHTML = '📋 コピーする';
+      btn.onclick = () => {
+        navigator.clipboard.writeText(draft).then(() => {
+          btn.innerHTML = '✅ コピーしました！';
+          setTimeout(() => btn.innerHTML = '📋 コピーする', 2000);
+        });
+      };
+      bub.appendChild(btn);
+
+      if (after) {
+        const p = document.createElement('div');
+        p.style.marginTop = '10px';
+        p.textContent = after;
+        bub.appendChild(p);
+      }
+    } else {
+      const p = document.createElement('div');
+      p.textContent = text;
+      bub.appendChild(p);
+    }
+  }
+
+  wrap.appendChild(av);
+  wrap.appendChild(bub);
+  chat.appendChild(wrap);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function addThinking() {
+  const chat = document.getElementById('chat');
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ai';
+  wrap.id = 'thinking';
+
+  const av = document.createElement('div');
+  av.className = 'avatar ai';
+  av.textContent = 'AI';
+
+  const bub = document.createElement('div');
+  bub.className = 'bubble thinking';
+  bub.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
+
+  wrap.appendChild(av);
+  wrap.appendChild(bub);
+  chat.appendChild(wrap);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+async function sendMessage() {
+  const input = document.getElementById('userInput');
+  const btn = document.getElementById('sendBtn');
+  const text = input.value.trim();
+  if (!text) return;
+
+  input.value = '';
+  input.style.height = 'auto';
+  addMsg('user', text);
+  history.push({ role: 'user', content: text });
+
+  btn.disabled = true;
+  addThinking();
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1500,
+        system: SYSTEM,
+        messages: history
+      })
+    });
+    const data = await res.json();
+    const reply = data.content?.[0]?.text || 'すみません、エラーが発生しました。もう一度お試しください。';
+
+    document.getElementById('thinking')?.remove();
+    history.push({ role: 'assistant', content: reply });
+    addMsg('ai', reply);
+  } catch (e) {
+    document.getElementById('thinking')?.remove();
+    addMsg('ai', 'エラーが発生しました。ネットワークを確認してもう一度お試しください。');
+  }
+
+  btn.disabled = false;
+  input.focus();
+}
+
+function resetChat() {
+  if (!confirm('会話をリセットしますか？')) return;
+  history = [];
+  document.getElementById('chat').innerHTML = '';
+  init();
+}
+
+document.getElementById('userInput').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+document.getElementById('userInput').addEventListener('input', function() {
+  this.style.height = 'auto';
+  this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+});
+
+function init() {
+  const greeting = `こんにちは😊 稟議書を仲程さんに出す前に、ここで内容を整理しましょう！
+
+「〇〇の研修に参加したい」「〇〇を購入したい」「〇〇のイベントを企画したい」など、やりたいことを気軽に教えてください。
+
+一緒に整理して、承認されやすい稟議書の下書きを作りますね✏️`;
+
+  addMsg('ai', greeting);
+  history.push({ role: 'assistant', content: greeting });
+}
+
+init();
+</script>
+</body>
+</html>
